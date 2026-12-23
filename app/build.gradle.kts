@@ -10,6 +10,17 @@ plugins {
 
 val isFdroidBuild = project.hasProperty("fdroid")
 
+val releaseStoreFile = System.getenv("TGSPYGLASS_KEYSTORE_FILE")
+val releaseStorePassword = System.getenv("TGSPYGLASS_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("TGSPYGLASS_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("TGSPYGLASS_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "io.github.denis201git.tgspyglass"
     compileSdk {
@@ -22,18 +33,18 @@ android {
         applicationId = "io.github.denis201git.tgspyglass"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    if (!isFdroidBuild) {
+    if (!isFdroidBuild && hasReleaseSigning) {
         signingConfigs {
             create("release") {
-                storeFile = File("${System.getenv("HOME")}/.android/debug.keystore")
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-                storePassword = "android"
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
             }
         }
     }
@@ -46,7 +57,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (!isFdroidBuild) {
+            if (!isFdroidBuild && hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
@@ -73,6 +84,15 @@ android {
     }
     androidResources {
         localeFilters += listOf("en", "ru")
+    }
+}
+
+if (!isFdroidBuild && gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }) {
+    check(hasReleaseSigning) {
+        "Release signing is not configured. Set TGSPYGLASS_KEYSTORE_FILE, TGSPYGLASS_KEYSTORE_PASSWORD, TGSPYGLASS_KEY_ALIAS and TGSPYGLASS_KEY_PASSWORD."
+    }
+    check(File(releaseStoreFile!!).isFile) {
+        "Release keystore not found: $releaseStoreFile"
     }
 }
 
