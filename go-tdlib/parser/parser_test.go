@@ -296,6 +296,28 @@ func TestExtractMessagesInlineLinks(t *testing.T) {
 	}
 }
 
+func TestGetTextWithLinksPreservesLineBreaks(t *testing.T) {
+	const page = `<div class="tgme_widget_message_text js-message_text">
+	  Paragraph 1.<br><br>Paragraph 2.<br><a href="https://example.com">link</a>
+	</div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	text, links := getTextWithLinks(doc)
+	if text != "Paragraph 1.\n\nParagraph 2.\nlink" {
+		t.Errorf("text = %q", text)
+	}
+	if len(links) != 1 {
+		t.Fatalf("links = %#v", links)
+	}
+	want := (TextLink{Start: 27, Length: 4, URL: "https://example.com"})
+	if links[0] != want {
+		t.Errorf("link = %#v, want %#v", links[0], want)
+	}
+}
+
 func TestGetTextWithLinksTrimsWhitespace(t *testing.T) {
 	const page = `<div class="tgme_widget_message_text js-message_text">
 	  A <a href="https://example.com">B</a>

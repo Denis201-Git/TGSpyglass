@@ -423,6 +423,12 @@ func getTextWithLinks(n *html.Node) (string, []TextLink) {
 			return
 		}
 
+		if node.Type == html.ElementNode && node.Data == "br" {
+			text.WriteString("\n")
+			offset++
+			return
+		}
+
 		if node.Type == html.ElementNode && node.Data == "a" {
 			href := strings.TrimSpace(getAttr(node, attrHref))
 			if strings.HasPrefix(href, "//") {
