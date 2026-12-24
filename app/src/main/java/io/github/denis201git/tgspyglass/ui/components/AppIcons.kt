@@ -23,4 +23,6 @@ object AppIcons {
     @Composable fun Pause(): ImageVector = ImageVector.vectorResource(R.drawable.ic_pause)
     @Composable fun File(): ImageVector = ImageVector.vectorResource(R.drawable.ic_file)
     @Composable fun Chat(): ImageVector = ImageVector.vectorResource(R.drawable.ic_chat)
+    @Composable fun Download(): ImageVector = ImageVector.vectorResource(R.drawable.ic_download)
+    @Composable fun Share(): ImageVector = ImageVector.vectorResource(R.drawable.ic_share)
 }

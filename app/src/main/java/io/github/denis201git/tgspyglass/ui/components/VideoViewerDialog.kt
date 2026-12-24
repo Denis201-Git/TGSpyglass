@@ -1,8 +1,10 @@
 package io.github.denis201git.tgspyglass.ui.components
 
+import android.os.Build
 import android.os.SystemClock
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.widget.Toast
 import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -41,6 +44,8 @@ import androidx.core.net.toUri
 import io.github.denis201git.tgspyglass.data.AppSnackbarManager
 import io.github.denis201git.tgspyglass.model.Media
 import io.github.denis201git.tgspyglass.ui.localization.LocalStrings
+import io.github.denis201git.tgspyglass.utils.downloadMedia
+import io.github.denis201git.tgspyglass.utils.shareMedia
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -49,10 +54,12 @@ fun VideoViewerDialog(
     media: Media,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
     val videoViewRef = remember { mutableStateOf<VideoView?>(null) }
     val isPlaying = remember { mutableStateOf(true) }
+    val isSharing = remember { mutableStateOf(false) }
     val controlsVisible = remember { mutableStateOf(true) }
     val lastDoubleTapAt = remember { mutableLongStateOf(0L) }
     val position = remember { mutableIntStateOf(0) }
@@ -173,18 +180,73 @@ fun VideoViewerDialog(
             )
 
             if (controlsVisible.value) {
-                IconButton(
-                    onClick = onDismiss,
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
                         .padding(8.dp)
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Close(),
-                        contentDescription = strings.close,
-                        tint = Color.White
-                    )
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                val ok = downloadMedia(context, media.url, "video")
+                                val message = when {
+                                    !ok -> strings.downloadFailed
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> strings.downloadComplete
+                                    else -> strings.downloadStarted
+                                }
+                                Toast.makeText(
+                                    context,
+                                    message,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Download(),
+                            contentDescription = strings.download,
+                            tint = Color.White
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            if (isSharing.value) return@IconButton
+                            isSharing.value = true
+                            scope.launch {
+                                try {
+                                    val ok = shareMedia(context, media.url, "video")
+                                    if (!ok) {
+                                        Toast.makeText(
+                                            context,
+                                            strings.shareFailed,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                } finally {
+                                    isSharing.value = false
+                                }
+                            }
+                        },
+                        enabled = !isSharing.value
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Share(),
+                            contentDescription = strings.share,
+                            tint = Color.White
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onDismiss
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Close(),
+                            contentDescription = strings.close,
+                            tint = Color.White
+                        )
+                    }
                 }
 
                 IconButton(

@@ -74,4 +74,16 @@ object EnglishStrings : AppStrings {
 
     override val chooseMessagesStyle = "Choose messages style"
 
+    override val share = "Share"
+
+    override val download = "Download"
+
+    override val downloadStarted = "Download started"
+
+    override val downloadComplete = "Saved to Downloads"
+
+    override val downloadFailed = "Download failed"
+
+    override val shareFailed = "Unable to share"
+
 }

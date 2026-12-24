@@ -74,4 +74,16 @@ interface AppStrings {
 
     val chooseMessagesStyle: String
 
+    val share: String
+
+    val download: String
+
+    val downloadStarted: String
+
+    val downloadComplete: String
+
+    val downloadFailed: String
+
+    val shareFailed: String
+
 }

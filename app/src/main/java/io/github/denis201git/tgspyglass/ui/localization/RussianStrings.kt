@@ -74,4 +74,16 @@ object RussianStrings : AppStrings {
 
     override val chooseMessagesStyle = "Выберите стиль сообщений"
 
+    override val share = "Поделиться"
+
+    override val download = "Скачать"
+
+    override val downloadStarted = "Загрузка началась"
+
+    override val downloadComplete = "Сохранено в Загрузки"
+
+    override val downloadFailed = "Не удалось скачать"
+
+    override val shareFailed = "Не удалось поделиться"
+
 }
