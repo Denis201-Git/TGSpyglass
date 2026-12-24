@@ -86,4 +86,18 @@ object EnglishStrings : AppStrings {
 
     override val shareFailed = "Unable to share"
 
+    override val export = "Export"
+
+    override val exportHistory = "Export history"
+
+    override val exportChooseFormat = "Choose export format"
+
+    override val exportHtml = "HTML"
+
+    override val exportMarkdown = "Markdown"
+
+    override val exportSuccess = "History exported to Downloads"
+
+    override val exportFailed = "Unable to export history"
+
 }

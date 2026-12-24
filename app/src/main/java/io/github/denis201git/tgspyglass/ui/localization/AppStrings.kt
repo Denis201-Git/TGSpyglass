@@ -86,4 +86,18 @@ interface AppStrings {
 
     val shareFailed: String
 
+    val export: String
+
+    val exportHistory: String
+
+    val exportChooseFormat: String
+
+    val exportHtml: String
+
+    val exportMarkdown: String
+
+    val exportSuccess: String
+
+    val exportFailed: String
+
 }

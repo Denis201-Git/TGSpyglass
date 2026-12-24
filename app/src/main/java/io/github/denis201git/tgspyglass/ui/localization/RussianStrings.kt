@@ -86,4 +86,18 @@ object RussianStrings : AppStrings {
 
     override val shareFailed = "Не удалось поделиться"
 
+    override val export = "Экспорт"
+
+    override val exportHistory = "Экспортировать историю"
+
+    override val exportChooseFormat = "Выберите формат экспорта"
+
+    override val exportHtml = "HTML"
+
+    override val exportMarkdown = "Markdown"
+
+    override val exportSuccess = "История экспортирована в Загрузки"
+
+    override val exportFailed = "Не удалось экспортировать историю"
+
 }
