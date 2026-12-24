@@ -27,12 +27,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -43,6 +47,7 @@ import io.github.denis201git.tgspyglass.data.preferences.MessageStyle
 import io.github.denis201git.tgspyglass.model.Media
 import io.github.denis201git.tgspyglass.model.Message
 import io.github.denis201git.tgspyglass.model.TextLink
+import io.github.denis201git.tgspyglass.model.TextStyle
 import io.github.denis201git.tgspyglass.ui.localization.LocalStrings
 import io.github.denis201git.tgspyglass.utils.formatMessageDate
 import kotlinx.coroutines.launch
@@ -65,10 +70,25 @@ private data class LinkRange(
 @Composable
 private fun linkify(
     text: String,
-    links: List<TextLink>
+    links: List<TextLink>,
+    formatting: List<TextStyle>,
+    revealedSpoilers: Set<String>,
+    onSpoilerClick: (String) -> Unit
 ): AnnotatedString {
     val linkColor = MaterialTheme.colorScheme.primary
-    return remember(text, links, linkColor) {
+    val codeBackground = MaterialTheme.colorScheme.surfaceVariant
+    val quoteBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    val spoilerBackground = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+    return remember(
+        text,
+        links,
+        formatting,
+        revealedSpoilers,
+        linkColor,
+        codeBackground,
+        quoteBackground,
+        spoilerBackground
+    ) {
         buildAnnotatedString {
             var lastIndex = 0
             buildLinkRanges(text, links).forEach { range ->
@@ -90,8 +110,152 @@ private fun linkify(
                 lastIndex = range.end
             }
             append(text.substring(lastIndex))
+            addFormattingSpans(
+                text = text,
+                formatting = formatting,
+                codeBackground = codeBackground,
+                quoteBackground = quoteBackground,
+                spoilerBackground = spoilerBackground,
+                revealedSpoilers = revealedSpoilers,
+                onSpoilerClick = onSpoilerClick
+            )
         }
     }
+}
+
+private data class NormalizedFormattingRange(
+    val start: Int,
+    val end: Int,
+    val type: String
+)
+
+private fun spoilerKey(range: NormalizedFormattingRange): String {
+    return "${range.start}:${range.end}"
+}
+
+private fun AnnotatedString.Builder.addFormattingSpans(
+    text: String,
+    formatting: List<TextStyle>,
+    codeBackground: Color,
+    quoteBackground: Color,
+    spoilerBackground: Color,
+    revealedSpoilers: Set<String>,
+    onSpoilerClick: (String) -> Unit
+) {
+    if (text.isEmpty() || formatting.isEmpty()) return
+
+    val boundaries = sortedSetOf(0, text.length)
+    val ranges = formatting.mapNotNull { style ->
+        val start = style.start.coerceIn(0, text.length)
+        val end = (style.start + style.length).coerceIn(start, text.length)
+        if (start >= end) {
+            null
+        } else {
+            boundaries.add(start)
+            boundaries.add(end)
+            NormalizedFormattingRange(start, end, style.type)
+        }
+    }
+
+    if (ranges.isEmpty()) return
+
+    val points = boundaries.toList()
+    for (index in 0 until points.lastIndex) {
+        val start = points[index]
+        val end = points[index + 1]
+        if (start >= end) continue
+
+        val activeRanges = ranges.filter { it.start <= start && it.end >= end }
+        val activeTypes = activeRanges.map { it.type }.toSet()
+        val hasHiddenSpoiler = activeRanges.any {
+            it.type == "spoiler" && spoilerKey(it) !in revealedSpoilers
+        }
+        val effectiveTypes = if (hasHiddenSpoiler) {
+            activeTypes
+        } else {
+            activeTypes - "spoiler"
+        }
+
+        val style = formattingSpanStyle(
+            activeTypes = effectiveTypes,
+            codeBackground = codeBackground,
+            quoteBackground = quoteBackground,
+            spoilerBackground = spoilerBackground
+        )
+
+        if (style != null) {
+            addStyle(style, start, end)
+        }
+    }
+
+    ranges
+        .filter { it.type == "spoiler" }
+        .forEach { range ->
+            val key = spoilerKey(range)
+            addLink(
+                LinkAnnotation.Clickable(
+                    tag = "spoiler:$key",
+                    styles = TextLinkStyles(style = SpanStyle()),
+                    linkInteractionListener = { onSpoilerClick(key) }
+                ),
+                range.start,
+                range.end
+            )
+        }
+}
+
+private fun formattingSpanStyle(
+    activeTypes: Set<String>,
+    codeBackground: Color,
+    quoteBackground: Color,
+    spoilerBackground: Color
+): SpanStyle? {
+    var style = SpanStyle()
+    var hasStyle = false
+
+    fun apply(part: SpanStyle) {
+        style = style.merge(part)
+        hasStyle = true
+    }
+
+    if ("bold" in activeTypes) {
+        apply(SpanStyle(fontWeight = FontWeight.Bold))
+    }
+    if ("italic" in activeTypes) {
+        apply(SpanStyle(fontStyle = FontStyle.Italic))
+    }
+
+    val decorations = buildList {
+        if ("underline" in activeTypes) add(TextDecoration.Underline)
+        if ("strikethrough" in activeTypes) add(TextDecoration.LineThrough)
+    }
+    if (decorations.isNotEmpty()) {
+        apply(SpanStyle(textDecoration = TextDecoration.combine(decorations)))
+    }
+
+    if ("blockquote" in activeTypes) {
+        apply(SpanStyle(background = quoteBackground))
+    }
+
+    if ("code" in activeTypes || "pre" in activeTypes) {
+        apply(
+            SpanStyle(
+                fontFamily = FontFamily.Monospace,
+                background = codeBackground
+            )
+        )
+    }
+
+    if ("spoiler" in activeTypes) {
+        apply(
+            SpanStyle(
+                color = Color.Transparent,
+                background = spoilerBackground
+            )
+        )
+    }
+
+    return if (hasStyle) style else null
 }
 
 private fun buildLinkRanges(
@@ -141,6 +305,10 @@ fun MessageCard(
 
     var showCopyButton by remember(message.id) {
         mutableStateOf(false)
+    }
+
+    var revealedSpoilers by remember(message.id, message.version) {
+        mutableStateOf(emptySet<String>())
     }
 
     var viewerMedia by remember(message.id) {
@@ -228,7 +396,19 @@ fun MessageCard(
 
             Text(
 
-                text = linkify(message.text, message.links),
+                text = linkify(
+                    text = message.text,
+                    links = message.links,
+                    formatting = message.formatting,
+                    revealedSpoilers = revealedSpoilers,
+                    onSpoilerClick = { key ->
+                        revealedSpoilers = if (key in revealedSpoilers) {
+                            revealedSpoilers - key
+                        } else {
+                            revealedSpoilers + key
+                        }
+                    }
+                ),
 
                 style = MaterialTheme.typography.bodyLarge,
 

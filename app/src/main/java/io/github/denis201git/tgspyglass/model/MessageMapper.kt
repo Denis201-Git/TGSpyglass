@@ -14,6 +14,8 @@ fun ParserMessage.toMessage(
 
         links = links.map { it.toTextLink() },
 
+        formatting = formatting.map { it.toTextStyle() },
+
         publishedAt = publishedAt,
 
         savedAt = savedAt,
@@ -57,6 +59,16 @@ fun ParserLink.toTextLink(): TextLink {
         start = start,
         length = length,
         url = url
+    )
+
+}
+
+fun ParserStyle.toTextStyle(): TextStyle {
+
+    return TextStyle(
+        start = start,
+        length = length,
+        type = type
     )
 
 }

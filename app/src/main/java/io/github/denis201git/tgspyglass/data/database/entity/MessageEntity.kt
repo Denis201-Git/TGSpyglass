@@ -49,5 +49,7 @@ data class MessageEntity(
 
     val url: String,
 
-    val links: String = ""
+    val links: String = "",
+
+    val formatting: String = ""
 )

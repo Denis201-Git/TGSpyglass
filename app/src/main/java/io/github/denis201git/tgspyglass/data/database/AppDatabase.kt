@@ -17,7 +17,7 @@ import io.github.denis201git.tgspyglass.data.database.entity.MessageEntity
         MessageEntity::class,
         MediaEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -48,6 +48,18 @@ abstract class AppDatabase : RoomDatabase() {
 
                 db.execSQL(
                     "ALTER TABLE messages ADD COLUMN links TEXT NOT NULL DEFAULT ''"
+                )
+
+            }
+
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    "ALTER TABLE messages ADD COLUMN formatting TEXT NOT NULL DEFAULT ''"
                 )
 
             }

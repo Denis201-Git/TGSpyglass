@@ -18,6 +18,9 @@ data class ParserMessage(
     @SerialName("links")
     val links: List<ParserLink> = emptyList(),
 
+    @SerialName("formatting")
+    val formatting: List<ParserStyle> = emptyList(),
+
     @SerialName("date")
     val publishedAt: String,
 
@@ -46,6 +49,20 @@ data class ParserLink(
 
     @SerialName("url")
     val url: String
+
+)
+
+@Serializable
+data class ParserStyle(
+
+    @SerialName("start")
+    val start: Int,
+
+    @SerialName("length")
+    val length: Int,
+
+    @SerialName("type")
+    val type: String
 
 )
 

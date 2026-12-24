@@ -296,6 +296,91 @@ func TestExtractMessagesInlineLinks(t *testing.T) {
 	}
 }
 
+func TestGetTextWithLinksPreservesFormatting(t *testing.T) {
+	const page = `<div class="tgme_widget_message_text js-message_text"><b>Bold</b> <i>Italic</i> <u>Underline</u> <s>Strike</s> <code>code</code> <pre><code class="language-go">block</code></pre> <blockquote>quote</blockquote> <tg-spoiler>secret</tg-spoiler> <span class="tg-spoiler">hidden</span></div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	text, links, formatting := getTextWithLinks(doc)
+	if text != "Bold Italic Underline Strike code block quote secret hidden" {
+		t.Errorf("text = %q", text)
+	}
+	if len(links) != 0 {
+		t.Fatalf("links = %#v, want none", links)
+	}
+
+	want := []TextStyle{
+		{Start: 0, Length: 4, Type: "bold"},
+		{Start: 5, Length: 6, Type: "italic"},
+		{Start: 12, Length: 9, Type: "underline"},
+		{Start: 22, Length: 6, Type: "strikethrough"},
+		{Start: 29, Length: 4, Type: "code"},
+		{Start: 34, Length: 5, Type: "pre"},
+		{Start: 40, Length: 5, Type: "blockquote"},
+		{Start: 46, Length: 6, Type: "spoiler"},
+		{Start: 53, Length: 6, Type: "spoiler"},
+	}
+	if len(formatting) != len(want) {
+		t.Fatalf("formatting = %#v, want %#v", formatting, want)
+	}
+	for i := range want {
+		if formatting[i] != want[i] {
+			t.Errorf("formatting %d = %#v, want %#v", i, formatting[i], want[i])
+		}
+	}
+}
+
+func TestGetTextWithLinksPreservesNestedFormattingAndLinks(t *testing.T) {
+	const page = `<div class="tgme_widget_message_text js-message_text"><b>bold <i>both</i></b> <a href="https://example.com"><u>link</u></a></div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	text, links, formatting := getTextWithLinks(doc)
+	if text != "bold both link" {
+		t.Errorf("text = %q", text)
+	}
+	if len(links) != 1 || links[0] != (TextLink{Start: 10, Length: 4, URL: "https://example.com"}) {
+		t.Fatalf("links = %#v", links)
+	}
+
+	want := []TextStyle{
+		{Start: 5, Length: 4, Type: "italic"},
+		{Start: 0, Length: 9, Type: "bold"},
+		{Start: 10, Length: 4, Type: "underline"},
+	}
+	if len(formatting) != len(want) {
+		t.Fatalf("formatting = %#v, want %#v", formatting, want)
+	}
+	for i := range want {
+		if formatting[i] != want[i] {
+			t.Errorf("formatting %d = %#v, want %#v", i, formatting[i], want[i])
+		}
+	}
+}
+
+func TestGetTextWithLinksEmojiWrapperKeepsOnlySymbol(t *testing.T) {
+	const page = `<div class="tgme_widget_message_text js-message_text"><i class="emoji" style="background-image:url('//telegram.org/img/emoji/40/F09F92AC.png')"><b>💬</b></i><b>Real</b> <a href="https://example.com">link</a></div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	text, links, formatting := getTextWithLinks(doc)
+	if text != "💬Real link" {
+		t.Errorf("text = %q", text)
+	}
+	if len(links) != 1 || links[0] != (TextLink{Start: 7, Length: 4, URL: "https://example.com"}) {
+		t.Fatalf("links = %#v", links)
+	}
+	if len(formatting) != 1 || formatting[0] != (TextStyle{Start: 2, Length: 4, Type: "bold"}) {
+		t.Fatalf("formatting = %#v", formatting)
+	}
+}
+
 func TestGetTextWithLinksPreservesLineBreaks(t *testing.T) {
 	const page = `<div class="tgme_widget_message_text js-message_text">
 	  Paragraph 1.<br><br>Paragraph 2.<br><a href="https://example.com">link</a>
@@ -305,7 +390,7 @@ func TestGetTextWithLinksPreservesLineBreaks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	text, links := getTextWithLinks(doc)
+	text, links, _ := getTextWithLinks(doc)
 	if text != "Paragraph 1.\n\nParagraph 2.\nlink" {
 		t.Errorf("text = %q", text)
 	}
@@ -327,7 +412,7 @@ func TestGetTextWithLinksTrimsWhitespace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	text, links := getTextWithLinks(doc)
+	text, links, _ := getTextWithLinks(doc)
 	if text != "A B" {
 		t.Errorf("text = %q", text)
 	}

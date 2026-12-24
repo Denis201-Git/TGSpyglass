@@ -8,11 +8,12 @@ import io.github.denis201git.tgspyglass.data.database.entity.MessageEntity
 import io.github.denis201git.tgspyglass.data.database.relation.MessageWithMedia
 import io.github.denis201git.tgspyglass.model.Media
 import io.github.denis201git.tgspyglass.model.Message
-import io.github.denis201git.tgspyglass.model.ParserLink
 import io.github.denis201git.tgspyglass.model.ParserMessage
 import io.github.denis201git.tgspyglass.model.TextLink
+import io.github.denis201git.tgspyglass.model.TextStyle
 import io.github.denis201git.tgspyglass.model.toMedia
 import io.github.denis201git.tgspyglass.model.toTextLink
+import io.github.denis201git.tgspyglass.model.toTextStyle
 import io.github.denis201git.tgspyglass.utils.currentIsoTimestamp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -297,6 +298,7 @@ object MessageRepository {
             version = 1,
             text = parser.text,
             links = parser.links.map { it.toTextLink() },
+            formatting = parser.formatting.map { it.toTextStyle() },
             publishedAt = parser.publishedAt,
             savedAt = currentIsoTimestamp(),
             views = parser.views,
@@ -313,6 +315,7 @@ object MessageRepository {
 
         return current.text != parser.text ||
                 current.links != parser.links.map { it.toTextLink() } ||
+                current.formatting != parser.formatting.map { it.toTextStyle() } ||
                 current.media != parser.media.map { it.toMedia() } ||
                 current.author != parser.author ||
                 current.url != parser.url ||
@@ -338,6 +341,7 @@ object MessageRepository {
             version = current.version + 1,
             text = parser.text,
             links = parser.links.map { it.toTextLink() },
+            formatting = parser.formatting.map { it.toTextStyle() },
             publishedAt = parser.publishedAt,
             savedAt = currentIsoTimestamp(),
             isEdited = false,
@@ -380,7 +384,8 @@ object MessageRepository {
             views = views,
             author = author,
             url = url,
-            links = encodeLinks(links)
+            links = encodeLinks(links),
+            formatting = encodeFormatting(formatting)
         )
     }
 
@@ -401,6 +406,26 @@ object MessageRepository {
 
         return runCatching {
             json.decodeFromString<List<TextLink>>(links)
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeFormatting(formatting: List<TextStyle>): String {
+
+        return if (formatting.isEmpty()) {
+            ""
+        } else {
+            json.encodeToString(formatting)
+        }
+    }
+
+    private fun decodeFormatting(formatting: String): List<TextStyle> {
+
+        if (formatting.isBlank()) {
+            return emptyList()
+        }
+
+        return runCatching {
+            json.decodeFromString<List<TextStyle>>(formatting)
         }.getOrDefault(emptyList())
     }
 
@@ -429,6 +454,7 @@ object MessageRepository {
             version = version,
             text = text,
             links = decodeLinks(links),
+            formatting = decodeFormatting(formatting),
             publishedAt = publishedAt,
             savedAt = savedAt,
             isEdited = isEdited,
@@ -449,6 +475,7 @@ object MessageRepository {
             version = message.version,
             text = message.text,
             links = decodeLinks(message.links),
+            formatting = decodeFormatting(message.formatting),
             publishedAt = message.publishedAt,
             savedAt = message.savedAt,
             isEdited = message.isEdited,

@@ -16,6 +16,8 @@ data class Message(
 
     val links: List<TextLink> = emptyList(),
 
+    val formatting: List<TextStyle> = emptyList(),
+
     val publishedAt: String,
 
     val savedAt: String,
@@ -42,6 +44,17 @@ data class TextLink(
     val length: Int,
 
     val url: String
+
+)
+
+@Serializable
+data class TextStyle(
+
+    val start: Int,
+
+    val length: Int,
+
+    val type: String
 
 )
 

@@ -398,25 +398,33 @@ func isInsideClass(n *html.Node, class string) bool {
 }
 
 func getText(n *html.Node) string {
-	text, _ := getTextWithLinks(n)
+	text, _, _ := getTextWithLinks(n)
 	return text
 }
 
-func getTextWithLinks(n *html.Node) (string, []TextLink) {
+func getTextWithLinks(n *html.Node) (string, []TextLink, []TextStyle) {
 	type draft struct {
 		start int
 		end   int
 		url   string
 	}
 
+	type styleDraft struct {
+		start     int
+		end       int
+		styleType string
+	}
+
 	var text strings.Builder
 
 	drafts := make([]draft, 0)
 
+	styleDrafts := make([]styleDraft, 0)
+
 	offset := 0
 
-	var traverse func(*html.Node)
-	traverse = func(node *html.Node) {
+	var traverse func(*html.Node, bool, bool)
+	traverse = func(node *html.Node, suppressStyles bool, inPre bool) {
 		if node.Type == html.TextNode {
 			text.WriteString(node.Data)
 			offset += utf16Length(node.Data)
@@ -429,6 +437,13 @@ func getTextWithLinks(n *html.Node) (string, []TextLink) {
 			return
 		}
 
+		if node.Type == html.ElementNode && (hasClass(node, "emoji") || node.Data == "tg-emoji") {
+			for c := node.FirstChild; c != nil; c = c.NextSibling {
+				traverse(c, true, inPre)
+			}
+			return
+		}
+
 		if node.Type == html.ElementNode && node.Data == "a" {
 			href := strings.TrimSpace(getAttr(node, attrHref))
 			if strings.HasPrefix(href, "//") {
@@ -438,7 +453,7 @@ func getTextWithLinks(n *html.Node) (string, []TextLink) {
 			start := offset
 
 			for c := node.FirstChild; c != nil; c = c.NextSibling {
-				traverse(c)
+				traverse(c, suppressStyles, inPre)
 			}
 
 			if isTextLinkHref(href) && offset > start {
@@ -452,11 +467,60 @@ func getTextWithLinks(n *html.Node) (string, []TextLink) {
 			return
 		}
 
+		if node.Type == html.ElementNode {
+			styleType := ""
+			if !suppressStyles {
+				switch node.Data {
+				case "b", "strong":
+					styleType = "bold"
+				case "i", "em":
+					styleType = "italic"
+				case "u", "ins":
+					styleType = "underline"
+				case "s", "strike", "del":
+					styleType = "strikethrough"
+				case "code":
+					if !inPre {
+						styleType = "code"
+					}
+				case "pre":
+					styleType = "pre"
+				case "blockquote":
+					styleType = "blockquote"
+				case "tg-spoiler":
+					styleType = "spoiler"
+				case "span":
+					if hasClass(node, "tg-spoiler") {
+						styleType = "spoiler"
+					}
+				}
+			}
+
+			if styleType != "" {
+				start := offset
+				nextInPre := inPre || styleType == "pre"
+
+				for c := node.FirstChild; c != nil; c = c.NextSibling {
+					traverse(c, suppressStyles, nextInPre)
+				}
+
+				if offset > start {
+					styleDrafts = append(styleDrafts, styleDraft{
+						start:     start,
+						end:       offset,
+						styleType: styleType,
+					})
+				}
+
+				return
+			}
+		}
+
 		for c := node.FirstChild; c != nil; c = c.NextSibling {
-			traverse(c)
+			traverse(c, suppressStyles, inPre)
 		}
 	}
-	traverse(n)
+	traverse(n, false, false)
 
 	runes := []rune(text.String())
 
@@ -498,7 +562,32 @@ func getTextWithLinks(n *html.Node) (string, []TextLink) {
 		})
 	}
 
-	return string(runes[left:right]), links
+	formatting := make([]TextStyle, 0, len(styleDrafts))
+
+	for _, item := range styleDrafts {
+		start := item.start - leftOffset
+		end := item.end - leftOffset
+
+		if start < 0 {
+			start = 0
+		}
+
+		if end > length {
+			end = length
+		}
+
+		if start >= end {
+			continue
+		}
+
+		formatting = append(formatting, TextStyle{
+			Start:  start,
+			Length: end - start,
+			Type:   item.styleType,
+		})
+	}
+
+	return string(runes[left:right]), links, formatting
 }
 
 func isTextLinkHref(href string) bool {
@@ -549,8 +638,10 @@ func parseMessage(wrap *html.Node) *Message {
 
 	var links []TextLink
 
+	var formatting []TextStyle
+
 	if textNode := findMessageText(msgNode); textNode != nil {
-		text, links = getTextWithLinks(textNode)
+		text, links, formatting = getTextWithLinks(textNode)
 	}
 
 	var date time.Time
@@ -578,16 +669,17 @@ func parseMessage(wrap *html.Node) *Message {
 	}
 
 	return &Message{
-		ID:        dataPost,
-		Channel:   channel,
-		MessageID: messageID,
-		Text:      text,
-		Links:     links,
-		Date:      date,
-		Views:     views,
-		Media:     extractMedia(msgNode),
-		Author:    author,
-		URL:       url,
+		ID:         dataPost,
+		Channel:    channel,
+		MessageID:  messageID,
+		Text:       text,
+		Links:      links,
+		Formatting: formatting,
+		Date:       date,
+		Views:      views,
+		Media:      extractMedia(msgNode),
+		Author:     author,
+		URL:        url,
 	}
 }
 
