@@ -1,0 +1,1 @@
+Added full Telegram text formatting, clickable spoilers, share/download buttons for photos and videos, and channel history export to HTML and Markdown.

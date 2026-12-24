@@ -6,7 +6,8 @@ Features:
 - Add channels by t.me/... URL or username, with or without @
 - Local message history with versions, edits and deleted markers
 - Media previews for photos, videos, documents and link previews
-- Media filters for photos, videos and files
+- Media visibility toggles for photos, videos and files
+- Export channel history to HTML and Markdown
 - Clickable links in message text and copy-to-clipboard
 - Theme settings and English/Russian interface
 - Two message styles: Classic and Borderless
