@@ -3,19 +3,20 @@ package parser
 import "time"
 
 type Message struct {
-	ID         string      `json:"id"`
-	Channel    string      `json:"channel"`
-	MessageID  int         `json:"message_id"`
-	Text       string      `json:"text"`
-	Links      []TextLink  `json:"links,omitempty"`
-	Formatting []TextStyle `json:"formatting,omitempty"`
-	Reply      *Reply      `json:"reply,omitempty"`
-	Forward    *Forward    `json:"forward,omitempty"`
-	Date       time.Time   `json:"date"`
-	Views      string      `json:"views"`
-	Media      []Media     `json:"media"`
-	Author     string      `json:"author"`
-	URL        string      `json:"url"`
+	ID           string      `json:"id"`
+	Channel      string      `json:"channel"`
+	MessageID    int         `json:"message_id"`
+	Text         string      `json:"text"`
+	Links        []TextLink  `json:"links,omitempty"`
+	Formatting   []TextStyle `json:"formatting,omitempty"`
+	Reply        *Reply      `json:"reply,omitempty"`
+	Forward      *Forward    `json:"forward,omitempty"`
+	NotSupported bool        `json:"not_supported,omitempty"`
+	Date         time.Time   `json:"date"`
+	Views        string      `json:"views"`
+	Media        []Media     `json:"media"`
+	Author       string      `json:"author"`
+	URL          string      `json:"url"`
 }
 
 type TextLink struct {

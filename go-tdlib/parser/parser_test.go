@@ -211,6 +211,28 @@ func TestExtractMessagesSkipsServiceMessages(t *testing.T) {
 	}
 }
 
+func TestExtractMessagesPostNotSupported(t *testing.T) {
+	const page = `<div class="tgme_widget_message_wrap">
+	  <div class="tgme_widget_message" data-post="testmsgchnl/48">
+	    <div class="message_media_not_supported_wrap">
+	      <div class="message_media_not_supported_label">Please open Telegram to view this post</div>
+	    </div>
+	    <a class="tgme_widget_message_date" href="https://t.me/testmsgchnl/48"><time datetime="2020-01-01T00:00:00Z"></time></a>
+	  </div>
+	</div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := extractMessages(doc)
+	if len(messages) != 1 {
+		t.Fatalf("expected one message, got %#v", messages)
+	}
+	if !messages[0].NotSupported {
+		t.Errorf("NotSupported = false, want true")
+	}
+}
+
 func TestExtractMessagesRoundVideo(t *testing.T) {
 	const page = `<div class="tgme_widget_message_wrap">
 	  <div class="tgme_widget_message roundvideo_media" data-post="testmsgchnl/47">

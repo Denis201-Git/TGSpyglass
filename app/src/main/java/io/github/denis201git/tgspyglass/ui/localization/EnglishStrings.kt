@@ -104,4 +104,6 @@ object EnglishStrings : AppStrings {
 
     override val forwardedFrom = "Forwarded from"
 
+    override val openPostInTelegram = "Please open Telegram to view this post"
+
 }

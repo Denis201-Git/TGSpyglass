@@ -27,6 +27,9 @@ data class ParserMessage(
     @SerialName("forward")
     val forward: ParserForward? = null,
 
+    @SerialName("not_supported")
+    val notSupported: Boolean = false,
+
     @SerialName("date")
     val publishedAt: String,
 

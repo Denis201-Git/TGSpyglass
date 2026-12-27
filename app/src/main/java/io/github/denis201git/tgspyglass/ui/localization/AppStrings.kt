@@ -104,4 +104,6 @@ interface AppStrings {
 
     val forwardedFrom: String
 
+    val openPostInTelegram: String
+
 }

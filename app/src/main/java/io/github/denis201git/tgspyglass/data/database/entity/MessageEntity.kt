@@ -55,5 +55,7 @@ data class MessageEntity(
 
     val reply: String = "",
 
-    val forward: String = ""
+    val forward: String = "",
+
+    val notSupported: Boolean = false
 )

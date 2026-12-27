@@ -313,6 +313,7 @@ object MessageRepository {
             formatting = parser.formatting.map { it.toTextStyle() },
             reply = parser.reply?.toMessageReply(),
             forward = parser.forward?.toMessageForward(),
+            notSupported = parser.notSupported,
             publishedAt = parser.publishedAt,
             savedAt = currentIsoTimestamp(),
             views = parser.views,
@@ -332,6 +333,7 @@ object MessageRepository {
                 current.formatting != parser.formatting.map { it.toTextStyle() } ||
                 current.reply != parser.reply?.toMessageReply() ||
                 current.forward != parser.forward?.toMessageForward() ||
+                current.notSupported != parser.notSupported ||
                 current.media != parser.media.map { it.toMedia() } ||
                 current.author != parser.author ||
                 current.url != parser.url ||
@@ -360,6 +362,7 @@ object MessageRepository {
             formatting = parser.formatting.map { it.toTextStyle() },
             reply = parser.reply?.toMessageReply(),
             forward = parser.forward?.toMessageForward(),
+            notSupported = parser.notSupported,
             publishedAt = parser.publishedAt,
             savedAt = currentIsoTimestamp(),
             isEdited = false,
@@ -405,7 +408,8 @@ object MessageRepository {
             links = encodeLinks(links),
             formatting = encodeFormatting(formatting),
             reply = encodeReply(reply),
-            forward = encodeForward(forward)
+            forward = encodeForward(forward),
+            notSupported = notSupported
         )
     }
 
@@ -517,6 +521,7 @@ object MessageRepository {
             formatting = decodeFormatting(formatting),
             reply = decodeReply(reply),
             forward = decodeForward(forward),
+            notSupported = notSupported,
             publishedAt = publishedAt,
             savedAt = savedAt,
             isEdited = isEdited,
@@ -540,6 +545,7 @@ object MessageRepository {
             formatting = decodeFormatting(message.formatting),
             reply = decodeReply(message.reply),
             forward = decodeForward(message.forward),
+            notSupported = message.notSupported,
             publishedAt = message.publishedAt,
             savedAt = message.savedAt,
             isEdited = message.isEdited,

@@ -20,6 +20,8 @@ fun ParserMessage.toMessage(
 
         forward = forward?.toMessageForward(),
 
+        notSupported = notSupported,
+
         publishedAt = publishedAt,
 
         savedAt = savedAt,

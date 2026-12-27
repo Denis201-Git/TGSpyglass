@@ -104,4 +104,6 @@ object RussianStrings : AppStrings {
 
     override val forwardedFrom = "Переслано от"
 
+    override val openPostInTelegram = "Откройте Telegram, чтобы посмотреть этот пост"
+
 }

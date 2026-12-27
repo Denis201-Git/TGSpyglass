@@ -47,6 +47,7 @@ const (
 	classLinkImage                = "link_preview_image"
 	classLinkTitle                = "link_preview_title"
 	classLinkDesc                 = "link_preview_description"
+	classUnsupportedLabel         = "message_media_not_supported_label"
 	classDocumentWrap             = "tgme_widget_message_document_wrap"
 	classDocumentTitle            = "tgme_widget_message_document_title"
 	classDocumentExtra            = "tgme_widget_message_document_extra"
@@ -678,21 +679,23 @@ func parseMessage(wrap *html.Node) *Message {
 
 	reply := extractReply(msgNode)
 	forward := extractForward(msgNode)
+	notSupported := isPostNotSupported(msgNode)
 
 	return &Message{
-		ID:         dataPost,
-		Channel:    channel,
-		MessageID:  messageID,
-		Text:       text,
-		Links:      links,
-		Formatting: formatting,
-		Reply:      reply,
-		Forward:    forward,
-		Date:       date,
-		Views:      views,
-		Media:      extractMedia(msgNode),
-		Author:     author,
-		URL:        url,
+		ID:           dataPost,
+		Channel:      channel,
+		MessageID:    messageID,
+		Text:         text,
+		Links:        links,
+		Formatting:   formatting,
+		Reply:        reply,
+		Forward:      forward,
+		NotSupported: notSupported,
+		Date:         date,
+		Views:        views,
+		Media:        extractMedia(msgNode),
+		Author:       author,
+		URL:          url,
 	}
 }
 
@@ -730,6 +733,17 @@ func extractReply(msgNode *html.Node) *Reply {
 		Text:      text,
 		URL:       href,
 	}
+}
+
+func isPostNotSupported(msgNode *html.Node) bool {
+	labelNode := findChild(msgNode, "div", classUnsupportedLabel)
+	if labelNode == nil {
+		return false
+	}
+
+	text := strings.ToLower(getText(labelNode))
+	return strings.Contains(text, "please open telegram") ||
+		strings.Contains(text, "view this post")
 }
 
 func extractForward(msgNode *html.Node) *Forward {

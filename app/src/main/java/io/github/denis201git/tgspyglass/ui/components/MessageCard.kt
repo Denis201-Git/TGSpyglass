@@ -468,6 +468,24 @@ fun MessageCard(
         )
 
 
+        if (message.notSupported) {
+            val postUrl = message.url.ifBlank {
+                "https://t.me/${message.channelTelegramId}/${message.messageId}"
+            }
+            Text(
+                text = strings.openPostInTelegram,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                    .clickable { openExternalLink(context, postUrl) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            )
+        }
+
         message.forward?.let { forward ->
             Text(
                 text = buildString {

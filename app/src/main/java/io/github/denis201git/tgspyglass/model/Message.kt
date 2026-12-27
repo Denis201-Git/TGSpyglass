@@ -22,6 +22,8 @@ data class Message(
 
     val forward: MessageForward? = null,
 
+    val notSupported: Boolean = false,
+
     val publishedAt: String,
 
     val savedAt: String,
