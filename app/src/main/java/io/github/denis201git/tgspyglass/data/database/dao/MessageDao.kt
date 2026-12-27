@@ -98,6 +98,19 @@ interface MessageDao {
     ): Int
 
     @Query("""
+        SELECT EXISTS(
+            SELECT 1
+            FROM messages
+            WHERE channelTelegramId = :channelTelegramId
+            AND messageId = :messageId
+        )
+    """)
+    suspend fun messageExists(
+        channelTelegramId: String,
+        messageId: Int
+    ): Boolean
+
+    @Query("""
         SELECT *
         FROM messages
         WHERE channelTelegramId = :channelTelegramId

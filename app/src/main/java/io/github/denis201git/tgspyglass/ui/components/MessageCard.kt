@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -38,9 +40,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import io.github.denis201git.tgspyglass.data.AppScope
 import io.github.denis201git.tgspyglass.data.AppSnackbarManager
 import io.github.denis201git.tgspyglass.data.preferences.MediaSettings
 import io.github.denis201git.tgspyglass.data.preferences.MessageStyle
@@ -48,8 +52,11 @@ import io.github.denis201git.tgspyglass.model.Media
 import io.github.denis201git.tgspyglass.model.Message
 import io.github.denis201git.tgspyglass.model.TextLink
 import io.github.denis201git.tgspyglass.model.TextStyle
+import io.github.denis201git.tgspyglass.navigation.LocalAppNavigation
 import io.github.denis201git.tgspyglass.ui.localization.LocalStrings
 import io.github.denis201git.tgspyglass.utils.formatMessageDate
+import io.github.denis201git.tgspyglass.utils.handleTelegramLink
+import io.github.denis201git.tgspyglass.utils.openExternalLink
 import kotlinx.coroutines.launch
 
 private val LINK_REGEX = Regex(
@@ -73,7 +80,8 @@ private fun linkify(
     links: List<TextLink>,
     formatting: List<TextStyle>,
     revealedSpoilers: Set<String>,
-    onSpoilerClick: (String) -> Unit
+    onSpoilerClick: (String) -> Unit,
+    onLinkClick: (String) -> Unit
 ): AnnotatedString {
     val linkColor = MaterialTheme.colorScheme.primary
     val codeBackground = MaterialTheme.colorScheme.surfaceVariant
@@ -84,6 +92,7 @@ private fun linkify(
         links,
         formatting,
         revealedSpoilers,
+        onLinkClick,
         linkColor,
         codeBackground,
         quoteBackground,
@@ -95,14 +104,15 @@ private fun linkify(
                 if (range.start < lastIndex) return@forEach
                 append(text.substring(lastIndex, range.start))
                 withLink(
-                    LinkAnnotation.Url(
-                        url = range.url,
+                    LinkAnnotation.Clickable(
+                        tag = "link:${range.start}:${range.end}:${range.url}",
                         styles = TextLinkStyles(
                             style = SpanStyle(
                                 color = linkColor,
                                 textDecoration = TextDecoration.Underline
                             )
-                        )
+                        ),
+                        linkInteractionListener = { onLinkClick(range.url) }
                     )
                 ) {
                     append(text.substring(range.start, range.end))
@@ -293,6 +303,9 @@ fun MessageCard(
     versionsCount: Int,
     mediaSettings: MediaSettings,
     messageStyle: MessageStyle = MessageStyle.CLASSIC,
+    isHighlighted: Boolean = false,
+    currentChannelId: String = "",
+    onJumpToMessage: (Int) -> Boolean = { false },
     onPreviousVersion: (() -> Unit)? = null,
     onNextVersion: (() -> Unit)? = null
 ) {
@@ -302,6 +315,48 @@ fun MessageCard(
     val strings = LocalStrings.current
 
     val scope = rememberCoroutineScope()
+
+    val appNavigation = LocalAppNavigation.current
+
+    fun handleLink(url: String, forceExternal: Boolean = false) {
+        if (url.isBlank()) return
+        if (forceExternal) {
+            openExternalLink(context, url)
+            return
+        }
+
+        AppScope.scope.launch {
+            val handled = handleTelegramLink(
+                context = context,
+                url = url,
+                openChannel = { channelId, messageId ->
+                    if (channelId.equals(currentChannelId, ignoreCase = true)) {
+                        if (messageId != null && !onJumpToMessage(messageId)) {
+                            AppScope.scope.launch {
+                                AppSnackbarManager.show(
+                                    message = strings.messageNotFound,
+                                    isError = true
+                                )
+                            }
+                        }
+                    } else {
+                        appNavigation.openChannel(channelId, messageId)
+                    }
+                },
+                onMessageNotFound = {
+                    AppScope.scope.launch {
+                        AppSnackbarManager.show(
+                            message = strings.messageNotFound,
+                            isError = true
+                        )
+                    }
+                }
+            )
+            if (!handled) {
+                openExternalLink(context, url)
+            }
+        }
+    }
 
     var showCopyButton by remember(message.id) {
         mutableStateOf(false)
@@ -341,11 +396,37 @@ fun MessageCard(
 
             }
 
-            else -> openLink(context, media.url.ifBlank { message.url })
+            "file", "document" -> {
+                openExternalLink(context, media.url.ifBlank { message.url })
+            }
+
+            else -> handleLink(media.url.ifBlank { message.url })
 
         }
 
     }
+
+    val highlightAnimationSpec = tween<androidx.compose.ui.graphics.Color>(durationMillis = 180)
+
+    val classicBackground by animateColorAsState(
+        targetValue = if (isHighlighted) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = highlightAnimationSpec,
+        label = "messageHighlightClassic"
+    )
+
+    val borderlessHighlight by animateColorAsState(
+        targetValue = if (isHighlighted) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = highlightAnimationSpec,
+        label = "messageHighlightBorderless"
+    )
 
     val containerModifier = when (messageStyle) {
 
@@ -356,7 +437,7 @@ fun MessageCard(
                 vertical = 4.dp
             )
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(classicBackground)
             .padding(
                 horizontal = 12.dp,
                 vertical = 10.dp
@@ -368,6 +449,8 @@ fun MessageCard(
                 horizontal = 16.dp,
                 vertical = 10.dp
             )
+            .clip(RoundedCornerShape(12.dp))
+            .background(borderlessHighlight)
 
     }
 
@@ -384,6 +467,52 @@ fun MessageCard(
             color = MaterialTheme.colorScheme.primary
         )
 
+
+        message.forward?.let { forward ->
+            Text(
+                text = buildString {
+                    append(strings.forwardedFrom)
+                    if (forward.name.isNotBlank()) {
+                        append(" ")
+                        append(forward.name)
+                    }
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clickable(enabled = forward.url.isNotBlank()) {
+                        handleLink(forward.url)
+                    }
+            )
+        }
+
+        message.reply?.let { reply ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                    .clickable { handleLink(reply.url) }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = reply.author.ifBlank { "Reply" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (reply.text.isNotBlank()) {
+                    Text(
+                        text = reply.text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -407,7 +536,8 @@ fun MessageCard(
                         } else {
                             revealedSpoilers + key
                         }
-                    }
+                    },
+                    onLinkClick = { url -> handleLink(url) }
                 ),
 
                 style = MaterialTheme.typography.bodyLarge,

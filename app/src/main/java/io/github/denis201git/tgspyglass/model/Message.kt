@@ -18,6 +18,10 @@ data class Message(
 
     val formatting: List<TextStyle> = emptyList(),
 
+    val reply: MessageReply? = null,
+
+    val forward: MessageForward? = null,
+
     val publishedAt: String,
 
     val savedAt: String,
@@ -55,6 +59,34 @@ data class TextStyle(
     val length: Int,
 
     val type: String
+
+)
+
+@Serializable
+data class MessageReply(
+
+    val channel: String = "",
+
+    val messageId: Int = 0,
+
+    val author: String = "",
+
+    val text: String = "",
+
+    val url: String = ""
+
+)
+
+@Serializable
+data class MessageForward(
+
+    val name: String = "",
+
+    val channel: String = "",
+
+    val messageId: Int = 0,
+
+    val url: String = ""
 
 )
 

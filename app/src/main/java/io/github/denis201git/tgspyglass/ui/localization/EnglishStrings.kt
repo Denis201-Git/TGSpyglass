@@ -100,4 +100,8 @@ object EnglishStrings : AppStrings {
 
     override val exportFailed = "Unable to export history"
 
+    override val messageNotFound = "Message not found in local history"
+
+    override val forwardedFrom = "Forwarded from"
+
 }

@@ -9,6 +9,8 @@ type Message struct {
 	Text       string      `json:"text"`
 	Links      []TextLink  `json:"links,omitempty"`
 	Formatting []TextStyle `json:"formatting,omitempty"`
+	Reply      *Reply      `json:"reply,omitempty"`
+	Forward    *Forward    `json:"forward,omitempty"`
 	Date       time.Time   `json:"date"`
 	Views      string      `json:"views"`
 	Media      []Media     `json:"media"`
@@ -26,6 +28,21 @@ type TextStyle struct {
 	Start  int    `json:"start"`
 	Length int    `json:"length"`
 	Type   string `json:"type"`
+}
+
+type Reply struct {
+	Channel   string `json:"channel,omitempty"`
+	MessageID int    `json:"message_id,omitempty"`
+	Author    string `json:"author,omitempty"`
+	Text      string `json:"text,omitempty"`
+	URL       string `json:"url,omitempty"`
+}
+
+type Forward struct {
+	Name      string `json:"name,omitempty"`
+	Channel   string `json:"channel,omitempty"`
+	MessageID int    `json:"message_id,omitempty"`
+	URL       string `json:"url,omitempty"`
 }
 
 type Media struct {

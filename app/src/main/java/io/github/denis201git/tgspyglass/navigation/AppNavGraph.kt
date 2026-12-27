@@ -17,12 +17,15 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import io.github.denis201git.tgspyglass.data.AppSnackbarManager
 import io.github.denis201git.tgspyglass.data.AppSnackbarVisuals
 import io.github.denis201git.tgspyglass.ui.screens.ChannelScreen
@@ -36,71 +39,86 @@ fun AppNavGraph() {
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        NavHost(
-            navController = navController,
-            startDestination = "channels"
+        CompositionLocalProvider(
+            LocalAppNavigation provides AppNavigation { channelId, messageId ->
+                navController.navigate("channel/$channelId?messageId=${messageId ?: -1}")
+            }
         ) {
-
-            composable(
-                route = "channels",
-                enterTransition = {
-                    fadeIn(
-                        animationSpec = tween(300)
-                    )
-                },
-                exitTransition = {
-                    fadeOut(
-                        animationSpec = tween(300)
-                    )
-                }
+            NavHost(
+                navController = navController,
+                startDestination = "channels"
             ) {
-                ChannelsScreen(
-                    onChannelClick = { username ->
-                        navController.navigate("channel/$username")
-                    },
-                    onSettingsClick = {
-                        navController.navigate("settings")
-                    },
-                )
-            }
 
-            composable(
-                route = "channel/{channelId}",
-                enterTransition = {
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Left,
-                        animationSpec = tween(300)
-                    )
-                },
-                exitTransition = {
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Left,
-                        animationSpec = tween(300)
-                    )
-                },
-                popEnterTransition = {
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Right,
-                        animationSpec = tween(300)
-                    )
-                },
-                popExitTransition = {
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Right,
-                        animationSpec = tween(300)
+                composable(
+                    route = "channels",
+                    enterTransition = {
+                        fadeIn(
+                            animationSpec = tween(300)
+                        )
+                    },
+                    exitTransition = {
+                        fadeOut(
+                            animationSpec = tween(300)
+                        )
+                    }
+                ) {
+                    ChannelsScreen(
+                        onChannelClick = { username ->
+                            navController.navigate("channel/$username?messageId=-1")
+                        },
+                        onSettingsClick = {
+                            navController.navigate("settings")
+                        },
                     )
                 }
-            ) { backStackEntry ->
-                val channelId =
-                    backStackEntry.arguments?.getString("channelId") ?: ""
 
-                ChannelScreen(
-                    channelId = channelId,
-                    onBackClick = {
-                        navController.popBackStack()
+                composable(
+                    route = "channel/{channelId}?messageId={messageId}",
+                    arguments = listOf(
+                        navArgument("channelId") { type = NavType.StringType },
+                        navArgument("messageId") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        }
+                    ),
+                    enterTransition = {
+                        slideIntoContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Left,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    exitTransition = {
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Left,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popEnterTransition = {
+                        slideIntoContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Right,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popExitTransition = {
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Right,
+                            animationSpec = tween(300)
+                        )
                     }
-                )
-            }
+                ) { backStackEntry ->
+                    val channelId =
+                        backStackEntry.arguments?.getString("channelId") ?: ""
+                    val targetMessageId =
+                        backStackEntry.arguments?.getInt("messageId") ?: -1
+
+                    ChannelScreen(
+                        channelId = channelId,
+                        targetMessageId = targetMessageId,
+                        onBackClick = {
+                            navController.popBackStack()
+                        }
+                    )
+                }
 
             composable(
                 route = "settings",
@@ -135,6 +153,7 @@ fun AppNavGraph() {
                     }
                 )
             }
+        }
         }
 
         SnackbarHost(

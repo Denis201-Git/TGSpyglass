@@ -21,6 +21,12 @@ data class ParserMessage(
     @SerialName("formatting")
     val formatting: List<ParserStyle> = emptyList(),
 
+    @SerialName("reply")
+    val reply: ParserReply? = null,
+
+    @SerialName("forward")
+    val forward: ParserForward? = null,
+
     @SerialName("date")
     val publishedAt: String,
 
@@ -63,6 +69,43 @@ data class ParserStyle(
 
     @SerialName("type")
     val type: String
+
+)
+
+@Serializable
+data class ParserReply(
+
+    @SerialName("channel")
+    val channel: String = "",
+
+    @SerialName("message_id")
+    val messageId: Int = 0,
+
+    @SerialName("author")
+    val author: String = "",
+
+    @SerialName("text")
+    val text: String = "",
+
+    @SerialName("url")
+    val url: String = ""
+
+)
+
+@Serializable
+data class ParserForward(
+
+    @SerialName("name")
+    val name: String = "",
+
+    @SerialName("channel")
+    val channel: String = "",
+
+    @SerialName("message_id")
+    val messageId: Int = 0,
+
+    @SerialName("url")
+    val url: String = ""
 
 )
 

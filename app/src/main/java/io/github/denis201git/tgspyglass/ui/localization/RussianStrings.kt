@@ -100,4 +100,8 @@ object RussianStrings : AppStrings {
 
     override val exportFailed = "Не удалось экспортировать историю"
 
+    override val messageNotFound = "Сообщение не найдено в локальной истории"
+
+    override val forwardedFrom = "Переслано от"
+
 }

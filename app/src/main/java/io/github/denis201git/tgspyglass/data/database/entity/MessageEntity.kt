@@ -51,5 +51,9 @@ data class MessageEntity(
 
     val links: String = "",
 
-    val formatting: String = ""
+    val formatting: String = "",
+
+    val reply: String = "",
+
+    val forward: String = ""
 )

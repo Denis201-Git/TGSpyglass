@@ -121,6 +121,72 @@ func TestExtractMessagesReplyUsesPostText(t *testing.T) {
 	}
 }
 
+func TestExtractMessagesReplyPreview(t *testing.T) {
+	const page = `<div class="tgme_widget_message_wrap">
+	  <div class="tgme_widget_message" data-post="testmsgchnl/36">
+	    <a class="tgme_widget_message_reply user-color-default" href="https://t.me/testmsgchnl/35">
+	      <div class="tgme_widget_message_author accent_color">
+	        <span class="tgme_widget_message_author_name" dir="auto">Test</span>
+	      </div>
+	      <div class="tgme_widget_message_text js-message_reply_text" dir="auto">Test1</div>
+	    </a>
+	    <div class="tgme_widget_message_text js-message_text">Reply text</div>
+	    <a class="tgme_widget_message_date" href="https://t.me/testmsgchnl/36"><time datetime="2020-01-01T00:00:00Z"></time></a>
+	  </div>
+	</div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := extractMessages(doc)
+	if len(messages) != 1 {
+		t.Fatalf("expected one message, got %#v", messages)
+	}
+	if messages[0].Text != "Reply text" {
+		t.Errorf("text = %q, want Reply text", messages[0].Text)
+	}
+	want := &Reply{
+		Channel:   "testmsgchnl",
+		MessageID: 35,
+		Author:    "Test",
+		Text:      "Test1",
+		URL:       "https://t.me/testmsgchnl/35",
+	}
+	if messages[0].Reply == nil || *messages[0].Reply != *want {
+		t.Errorf("reply = %#v, want %#v", messages[0].Reply, want)
+	}
+}
+
+func TestExtractMessagesForwardedFrom(t *testing.T) {
+	const page = `<div class="tgme_widget_message_wrap">
+	  <div class="tgme_widget_message" data-post="testmsgchnl/37">
+	    <div class="tgme_widget_message_forwarded_from accent_color">Forwarded from&nbsp;<a class="tgme_widget_message_forwarded_from_name" href="https://t.me/telegram/459"><span dir="auto">Telegram News</span></a></div>
+	    <div class="tgme_widget_message_text js-message_text">Forwarded text</div>
+	    <a class="tgme_widget_message_date" href="https://t.me/testmsgchnl/37"><time datetime="2020-01-01T00:00:00Z"></time></a>
+	  </div>
+	</div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := extractMessages(doc)
+	if len(messages) != 1 {
+		t.Fatalf("expected one message, got %#v", messages)
+	}
+	if messages[0].Text != "Forwarded text" {
+		t.Errorf("text = %q, want Forwarded text", messages[0].Text)
+	}
+	want := &Forward{
+		Name:      "Telegram News",
+		Channel:   "telegram",
+		MessageID: 459,
+		URL:       "https://t.me/telegram/459",
+	}
+	if messages[0].Forward == nil || *messages[0].Forward != *want {
+		t.Errorf("forward = %#v, want %#v", messages[0].Forward, want)
+	}
+}
+
 func TestExtractMessagesSkipsServiceMessages(t *testing.T) {
 	const page = `<div class="tgme_widget_message_wrap">
 	  <div class="tgme_widget_message service_message" data-post="chat/1">

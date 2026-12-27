@@ -16,6 +16,10 @@ fun ParserMessage.toMessage(
 
         formatting = formatting.map { it.toTextStyle() },
 
+        reply = reply?.toMessageReply(),
+
+        forward = forward?.toMessageForward(),
+
         publishedAt = publishedAt,
 
         savedAt = savedAt,
@@ -69,6 +73,29 @@ fun ParserStyle.toTextStyle(): TextStyle {
         start = start,
         length = length,
         type = type
+    )
+
+}
+
+fun ParserReply.toMessageReply(): MessageReply {
+
+    return MessageReply(
+        channel = channel,
+        messageId = messageId,
+        author = author,
+        text = text,
+        url = url
+    )
+
+}
+
+fun ParserForward.toMessageForward(): MessageForward {
+
+    return MessageForward(
+        name = name,
+        channel = channel,
+        messageId = messageId,
+        url = url
     )
 
 }

@@ -100,4 +100,8 @@ interface AppStrings {
 
     val exportFailed: String
 
+    val messageNotFound: String
+
+    val forwardedFrom: String
+
 }

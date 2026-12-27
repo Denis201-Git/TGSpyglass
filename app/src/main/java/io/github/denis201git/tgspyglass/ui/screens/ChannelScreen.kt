@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import io.github.denis201git.tgspyglass.viewmodel.ChannelViewModelFactory
 import io.github.denis201git.tgspyglass.viewmodel.MediaSettingsViewModel
 import io.github.denis201git.tgspyglass.viewmodel.MessageStyleViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +60,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ChannelScreen(
     channelId: String,
+    targetMessageId: Int = -1,
     onBackClick: () -> Unit
 ) {
 
@@ -81,6 +84,41 @@ fun ChannelScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var showExportDialog by remember { mutableStateOf(false) }
+    var highlightedMessageId by remember { mutableStateOf<Int?>(null) }
+    var pendingTargetMessageId by remember(channelId, targetMessageId) {
+        mutableStateOf(targetMessageId.takeIf { it > 0 })
+    }
+
+    LaunchedEffect(pendingTargetMessageId, lazyMessages.itemCount) {
+        val targetId = pendingTargetMessageId ?: return@LaunchedEffect
+        val targetIndex = (0 until lazyMessages.itemCount).firstOrNull { index ->
+            lazyMessages.peek(index)?.messageId == targetId
+        } ?: return@LaunchedEffect
+
+        pendingTargetMessageId = null
+        listState.animateScrollToItem(targetIndex)
+        highlightedMessageId = targetId
+        delay(1600)
+        if (highlightedMessageId == targetId) {
+            highlightedMessageId = null
+        }
+    }
+
+    fun jumpToMessage(messageId: Int): Boolean {
+        val targetIndex = (0 until lazyMessages.itemCount).firstOrNull { index ->
+            lazyMessages.peek(index)?.messageId == messageId
+        } ?: return false
+
+        scope.launch {
+            listState.animateScrollToItem(targetIndex)
+            highlightedMessageId = messageId
+            delay(1600)
+            if (highlightedMessageId == messageId) {
+                highlightedMessageId = null
+            }
+        }
+        return true
+    }
 
     fun exportHistory(format: ExportFormat) {
         scope.launch {
@@ -201,6 +239,9 @@ fun ChannelScreen(
                                 mediaSettings = mediaSettings,
                                 messageStyle = messageStyle,
                                 displayedVersion = viewModel.displayedVersions[latestMessage.messageId],
+                                isHighlighted = highlightedMessageId == latestMessage.messageId,
+                                currentChannelId = channelId,
+                                onJumpToMessage = { messageId -> jumpToMessage(messageId) },
                                 onVersionChange = { version ->
                                     viewModel.onVersionChange(
                                         latestMessage.messageId,
@@ -286,6 +327,9 @@ private fun VersionedMessageCard(
     mediaSettings: MediaSettings,
     messageStyle: MessageStyle,
     displayedVersion: Int?,
+    isHighlighted: Boolean,
+    currentChannelId: String,
+    onJumpToMessage: (Int) -> Boolean,
     onVersionChange: (Int) -> Unit
 ) {
 
@@ -321,6 +365,9 @@ private fun VersionedMessageCard(
         versionsCount = versionsCount,
         mediaSettings = mediaSettings,
         messageStyle = messageStyle,
+        isHighlighted = isHighlighted,
+        currentChannelId = currentChannelId,
+        onJumpToMessage = onJumpToMessage,
         onPreviousVersion = {
             if (message.version > 1) {
                 onVersionChange(message.version - 1)

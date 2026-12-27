@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,33 +18,36 @@ import (
 )
 
 const (
-	classMessageWrap     = "tgme_widget_message_wrap"
-	classMessage         = "tgme_widget_message"
-	classMessageText     = "tgme_widget_message_text"
-	classMessageTextJS   = "js-message_text"
-	classMessageReply    = "tgme_widget_message_reply"
-	classServiceMessage  = "service_message"
-	classServiceWidget   = "tgme_widget_message_service"
-	classNoMessagesFound = "tme_no_messages_found"
-	classMessageViews    = "tgme_widget_message_views"
-	classMessageOwner    = "tgme_widget_message_owner_name"
-	classMessageDate     = "tgme_widget_message_date"
-	classMessagesMore    = "tme_messages_more"
-	classPhotoWrap       = "tgme_widget_message_photo_wrap"
-	classVideoPlayer     = "tgme_widget_message_video_player"
-	classVideoThumb      = "tgme_widget_message_video_thumb"
-	classVideoDuration   = "message_video_duration"
-	classVideoTag        = "tgme_widget_message_video"
-	classVideoBlocked    = "not_supported"
-	classLinkPreview     = "tgme_widget_message_link_preview"
-	classLinkImage       = "link_preview_image"
-	classLinkTitle       = "link_preview_title"
-	classLinkDesc        = "link_preview_description"
-	classDocumentWrap    = "tgme_widget_message_document_wrap"
-	classDocumentTitle   = "tgme_widget_message_document_title"
-	classDocumentExtra   = "tgme_widget_message_document_extra"
-	classChannelTitle    = "tgme_channel_info_header_title"
-	classChannelUser     = "tgme_channel_info_header_username"
+	classMessageWrap              = "tgme_widget_message_wrap"
+	classMessage                  = "tgme_widget_message"
+	classMessageText              = "tgme_widget_message_text"
+	classMessageTextJS            = "js-message_text"
+	classMessageReply             = "tgme_widget_message_reply"
+	classMessageForwardedFrom     = "tgme_widget_message_forwarded_from"
+	classMessageForwardedFromName = "tgme_widget_message_forwarded_from_name"
+	classServiceMessage           = "service_message"
+	classServiceWidget            = "tgme_widget_message_service"
+	classNoMessagesFound          = "tme_no_messages_found"
+	classMessageViews             = "tgme_widget_message_views"
+	classMessageOwner             = "tgme_widget_message_owner_name"
+	classMessageAuthorName        = "tgme_widget_message_author_name"
+	classMessageDate              = "tgme_widget_message_date"
+	classMessagesMore             = "tme_messages_more"
+	classPhotoWrap                = "tgme_widget_message_photo_wrap"
+	classVideoPlayer              = "tgme_widget_message_video_player"
+	classVideoThumb               = "tgme_widget_message_video_thumb"
+	classVideoDuration            = "message_video_duration"
+	classVideoTag                 = "tgme_widget_message_video"
+	classVideoBlocked             = "not_supported"
+	classLinkPreview              = "tgme_widget_message_link_preview"
+	classLinkImage                = "link_preview_image"
+	classLinkTitle                = "link_preview_title"
+	classLinkDesc                 = "link_preview_description"
+	classDocumentWrap             = "tgme_widget_message_document_wrap"
+	classDocumentTitle            = "tgme_widget_message_document_title"
+	classDocumentExtra            = "tgme_widget_message_document_extra"
+	classChannelTitle             = "tgme_channel_info_header_title"
+	classChannelUser              = "tgme_channel_info_header_username"
 
 	attrBefore   = "data-before"
 	attrHref     = "href"
@@ -668,6 +672,9 @@ func parseMessage(wrap *html.Node) *Message {
 		url = getAttr(urlNode, attrHref)
 	}
 
+	reply := extractReply(msgNode)
+	forward := extractForward(msgNode)
+
 	return &Message{
 		ID:         dataPost,
 		Channel:    channel,
@@ -675,12 +682,106 @@ func parseMessage(wrap *html.Node) *Message {
 		Text:       text,
 		Links:      links,
 		Formatting: formatting,
+		Reply:      reply,
+		Forward:    forward,
 		Date:       date,
 		Views:      views,
 		Media:      extractMedia(msgNode),
 		Author:     author,
 		URL:        url,
 	}
+}
+
+func extractReply(msgNode *html.Node) *Reply {
+	replyNode := findChild(msgNode, "a", classMessageReply)
+	if replyNode == nil {
+		return nil
+	}
+
+	href := strings.TrimSpace(getAttr(replyNode, attrHref))
+	if strings.HasPrefix(href, "//") {
+		href = "https:" + href
+	}
+
+	channel, messageID := parseReplyTarget(href)
+
+	author := ""
+	if authorNode := findChild(replyNode, "span", classMessageAuthorName); authorNode != nil {
+		author = getText(authorNode)
+	}
+
+	text := ""
+	if textNode := findChild(replyNode, "div", classMessageText); textNode != nil {
+		text = getText(textNode)
+	}
+
+	if href == "" && channel == "" && messageID == 0 && author == "" && text == "" {
+		return nil
+	}
+
+	return &Reply{
+		Channel:   channel,
+		MessageID: messageID,
+		Author:    author,
+		Text:      text,
+		URL:       href,
+	}
+}
+
+func extractForward(msgNode *html.Node) *Forward {
+	forwardNode := findChild(msgNode, "div", classMessageForwardedFrom)
+	if forwardNode == nil {
+		return nil
+	}
+
+	name := ""
+	href := ""
+	if nameNode := findChild(forwardNode, "a", classMessageForwardedFromName); nameNode != nil {
+		name = getText(nameNode)
+		href = strings.TrimSpace(getAttr(nameNode, attrHref))
+		if strings.HasPrefix(href, "//") {
+			href = "https:" + href
+		}
+	}
+
+	channel, messageID := parseReplyTarget(href)
+
+	if name == "" && href == "" {
+		return nil
+	}
+
+	return &Forward{
+		Name:      name,
+		Channel:   channel,
+		MessageID: messageID,
+		URL:       href,
+	}
+}
+
+func parseReplyTarget(href string) (string, int) {
+	if href == "" {
+		return "", 0
+	}
+
+	parsed, err := url.Parse(href)
+	if err != nil {
+		return "", 0
+	}
+
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) >= 3 && parts[0] == "s" {
+		parts = parts[1:]
+	}
+	if len(parts) < 2 {
+		return "", 0
+	}
+
+	messageID, err := strconv.Atoi(parts[len(parts)-1])
+	if err != nil {
+		return "", 0
+	}
+
+	return parts[len(parts)-2], messageID
 }
 
 func extractChannelInfo(doc *html.Node) ChannelInfo {

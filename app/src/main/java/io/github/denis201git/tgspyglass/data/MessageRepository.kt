@@ -8,10 +8,14 @@ import io.github.denis201git.tgspyglass.data.database.entity.MessageEntity
 import io.github.denis201git.tgspyglass.data.database.relation.MessageWithMedia
 import io.github.denis201git.tgspyglass.model.Media
 import io.github.denis201git.tgspyglass.model.Message
+import io.github.denis201git.tgspyglass.model.MessageForward
+import io.github.denis201git.tgspyglass.model.MessageReply
 import io.github.denis201git.tgspyglass.model.ParserMessage
 import io.github.denis201git.tgspyglass.model.TextLink
 import io.github.denis201git.tgspyglass.model.TextStyle
 import io.github.denis201git.tgspyglass.model.toMedia
+import io.github.denis201git.tgspyglass.model.toMessageForward
+import io.github.denis201git.tgspyglass.model.toMessageReply
 import io.github.denis201git.tgspyglass.model.toTextLink
 import io.github.denis201git.tgspyglass.model.toTextStyle
 import io.github.denis201git.tgspyglass.utils.currentIsoTimestamp
@@ -74,6 +78,14 @@ object MessageRepository {
     ): Int {
 
         return messageDao.countMessages(channelTelegramId)
+    }
+
+    suspend fun messageExists(
+        channelTelegramId: String,
+        messageId: Int
+    ): Boolean {
+
+        return messageDao.messageExists(channelTelegramId, messageId)
     }
 
     suspend fun getLatestChannelMessage(
@@ -299,6 +311,8 @@ object MessageRepository {
             text = parser.text,
             links = parser.links.map { it.toTextLink() },
             formatting = parser.formatting.map { it.toTextStyle() },
+            reply = parser.reply?.toMessageReply(),
+            forward = parser.forward?.toMessageForward(),
             publishedAt = parser.publishedAt,
             savedAt = currentIsoTimestamp(),
             views = parser.views,
@@ -316,6 +330,8 @@ object MessageRepository {
         return current.text != parser.text ||
                 current.links != parser.links.map { it.toTextLink() } ||
                 current.formatting != parser.formatting.map { it.toTextStyle() } ||
+                current.reply != parser.reply?.toMessageReply() ||
+                current.forward != parser.forward?.toMessageForward() ||
                 current.media != parser.media.map { it.toMedia() } ||
                 current.author != parser.author ||
                 current.url != parser.url ||
@@ -342,6 +358,8 @@ object MessageRepository {
             text = parser.text,
             links = parser.links.map { it.toTextLink() },
             formatting = parser.formatting.map { it.toTextStyle() },
+            reply = parser.reply?.toMessageReply(),
+            forward = parser.forward?.toMessageForward(),
             publishedAt = parser.publishedAt,
             savedAt = currentIsoTimestamp(),
             isEdited = false,
@@ -385,7 +403,9 @@ object MessageRepository {
             author = author,
             url = url,
             links = encodeLinks(links),
-            formatting = encodeFormatting(formatting)
+            formatting = encodeFormatting(formatting),
+            reply = encodeReply(reply),
+            forward = encodeForward(forward)
         )
     }
 
@@ -429,6 +449,46 @@ object MessageRepository {
         }.getOrDefault(emptyList())
     }
 
+    private fun encodeReply(reply: MessageReply?): String {
+
+        return if (reply == null) {
+            ""
+        } else {
+            json.encodeToString(reply)
+        }
+    }
+
+    private fun decodeReply(reply: String): MessageReply? {
+
+        if (reply.isBlank()) {
+            return null
+        }
+
+        return runCatching {
+            json.decodeFromString<MessageReply>(reply)
+        }.getOrNull()
+    }
+
+    private fun encodeForward(forward: MessageForward?): String {
+
+        return if (forward == null) {
+            ""
+        } else {
+            json.encodeToString(forward)
+        }
+    }
+
+    private fun decodeForward(forward: String): MessageForward? {
+
+        if (forward.isBlank()) {
+            return null
+        }
+
+        return runCatching {
+            json.decodeFromString<MessageForward>(forward)
+        }.getOrNull()
+    }
+
     private fun Media.toEntity(
         messageId: Long
     ): MediaEntity {
@@ -455,6 +515,8 @@ object MessageRepository {
             text = text,
             links = decodeLinks(links),
             formatting = decodeFormatting(formatting),
+            reply = decodeReply(reply),
+            forward = decodeForward(forward),
             publishedAt = publishedAt,
             savedAt = savedAt,
             isEdited = isEdited,
@@ -476,6 +538,8 @@ object MessageRepository {
             text = message.text,
             links = decodeLinks(message.links),
             formatting = decodeFormatting(message.formatting),
+            reply = decodeReply(message.reply),
+            forward = decodeForward(message.forward),
             publishedAt = message.publishedAt,
             savedAt = message.savedAt,
             isEdited = message.isEdited,
