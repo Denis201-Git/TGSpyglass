@@ -211,6 +211,38 @@ func TestExtractMessagesSkipsServiceMessages(t *testing.T) {
 	}
 }
 
+func TestExtractMessagesRoundVideo(t *testing.T) {
+	const page = `<div class="tgme_widget_message_wrap">
+	  <div class="tgme_widget_message roundvideo_media" data-post="testmsgchnl/47">
+	    <div class="tgme_widget_message_roundvideo_player js-message_roundvideo_player">
+	      <div class="tgme_widget_message_roundvideo_wrap">
+	        <i class="tgme_widget_message_roundvideo_thumb" style="background-image:url('https://cdn.example/round.jpg')"></i>
+	        <video class="tgme_widget_message_roundvideo js-message_roundvideo" src="https://cdn.example/round.mp4"></video>
+	      </div>
+	      <time class="tgme_widget_message_roundvideo_duration">0:02</time>
+	    </div>
+	    <a class="tgme_widget_message_date" href="https://t.me/testmsgchnl/47"><time datetime="2020-01-01T00:00:00Z"></time></a>
+	  </div>
+	</div>`
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := extractMessages(doc)
+	if len(messages) != 1 || len(messages[0].Media) != 1 {
+		t.Fatalf("expected one message with one attachment, got %#v", messages)
+	}
+	want := Media{
+		Type:     "video",
+		URL:      "https://cdn.example/round.mp4",
+		ThumbURL: "https://cdn.example/round.jpg",
+		Duration: "0:02",
+	}
+	if got := messages[0].Media[0]; got != want {
+		t.Errorf("attachment = %#v, want %#v", got, want)
+	}
+}
+
 func TestExtractMessagesDocument(t *testing.T) {
 	const page = `<div class="tgme_widget_message_wrap">
 	  <div class="tgme_widget_message" data-post="Ielts/39">

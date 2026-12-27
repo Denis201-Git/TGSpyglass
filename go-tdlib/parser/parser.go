@@ -38,6 +38,10 @@ const (
 	classVideoThumb               = "tgme_widget_message_video_thumb"
 	classVideoDuration            = "message_video_duration"
 	classVideoTag                 = "tgme_widget_message_video"
+	classRoundVideoPlayer         = "tgme_widget_message_roundvideo_player"
+	classRoundVideoThumb          = "tgme_widget_message_roundvideo_thumb"
+	classRoundVideoTag            = "tgme_widget_message_roundvideo"
+	classRoundVideoDuration       = "tgme_widget_message_roundvideo_duration"
 	classVideoBlocked             = "not_supported"
 	classLinkPreview              = "tgme_widget_message_link_preview"
 	classLinkImage                = "link_preview_image"
@@ -845,6 +849,37 @@ func extractMedia(msgNode *html.Node) []Media {
 			ThumbURL:     thumbURL,
 			Duration:     duration,
 			NotSupported: hasClass(node, classVideoBlocked),
+		})
+	}
+
+	for _, node := range findChildren(msgNode, "div", classRoundVideoPlayer) {
+		if isInsideClass(node, classMessageReply) {
+			continue
+		}
+
+		thumbURL := ""
+		if thumbNode := findChild(node, "i", classRoundVideoThumb); thumbNode != nil {
+			thumbURL = extractBackgroundImage(getAttr(thumbNode, attrStyle))
+		}
+
+		var duration string
+		if durationNode := findChild(node, "time", classRoundVideoDuration); durationNode != nil {
+			duration = getText(durationNode)
+		}
+
+		videoURL := ""
+		if videoTag := findChild(node, "video", classRoundVideoTag); videoTag != nil {
+			videoURL = getAttr(videoTag, attrSrc)
+		}
+		if strings.HasPrefix(videoURL, "//") {
+			videoURL = "https:" + videoURL
+		}
+
+		media = append(media, Media{
+			Type:     mediaTypeVideo,
+			URL:      videoURL,
+			ThumbURL: thumbURL,
+			Duration: duration,
 		})
 	}
 
